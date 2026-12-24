@@ -1,0 +1,62 @@
+{
+  "name": "@rigproof/jest",
+  "version": "0.1.0",
+  "description": "Tamper-evident sealed Jest runner to prevent AI coding agent reward hacking",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "rigproof": "./dist/cli/main.js",
+    "rigproof-jest": "./dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./reporter": {
+      "types": "./dist/reporter.d.ts",
+      "import": "./dist/reporter.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "keywords": [
+    "jest",
+    "ai-agents",
+    "reward-hacking",
+    "testing",
+    "security",
+    "integrity",
+    "rigproof"
+  ],
+  "peerDependencies": {
+    "jest": ">=29.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "jest": "^29.7.0",
+    "typescript": "^5.7.0"
+  },
+  "homepage": "https://github.com/meowbutlerdev/rigproof#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meowbutlerdev/rigproof.git",
+    "directory": "packages/jest"
+  },
+  "bugs": {
+    "url": "https://github.com/meowbutlerdev/rigproof/issues"
+  }
+}
