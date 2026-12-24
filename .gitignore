@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Node.js
+node_modules/
+
+# Rust
+target/
+
+# Swift
+.build/
+.swiftpm/
+
+# Type checkers / linters / test caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# RigProof temp files (keep .rigproof/manifest.json and .rigproof/events/*.jsonl tracked)
+.rigproof/*.tmp
+
+# Package-local test artifacts
+packages/*/.rigproof/
