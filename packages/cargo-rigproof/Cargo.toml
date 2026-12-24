@@ -1,0 +1,21 @@
+[package]
+name = "cargo-rigproof"
+version = "0.1.0"
+edition = "2021"
+description = "Tamper-evident sealed Cargo test runner to prevent AI coding agent reward hacking"
+license = "MIT"
+repository = "https://github.com/meowbutlerdev/rigproof"
+homepage = "https://github.com/meowbutlerdev/rigproof"
+readme = "README.md"
+keywords = ["testing", "security", "integrity", "ai-agents", "rigproof"]
+categories = ["development-tools::testing"]
+
+[lib]
+name = "cargo_rigproof"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cargo-rigproof"
+path = "src/main.rs"
+
+[dependencies]
