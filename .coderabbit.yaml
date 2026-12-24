@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: true
+  poem: false
+  path_filters:
+    - "!**/dist/**"
+    - "!**/target/**"
+    - "!**/.build/**"
+    - "!**/package-lock.json"
+    - "!**/pnpm-lock.yaml"
+    - "!**/uv.lock"
+    - "!**/Cargo.lock"
+    - "!**/Package.resolved"
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+    ignore_title_keywords:
+      - "chore(release)"
+    ignore_usernames:
+      - "renovate[bot]"
+  path_instructions:
+    - path: "packages/**"
+      instructions: >-
+        Verify RigProof v1 security invariants: strict exit code contract
+        (0 pass, 1 contract failure, 2 usage error, 10 TAMPER_DETECTED),
+        canonical JSON and HMAC-SHA256 parity across all 6 implementations,
+        read-only manifest re-seal lock (TAMPER_RESEAL_FORBIDDEN), SHA-256
+        hash-chain continuity in .rigproof/events/*.jsonl, TTY/NO_COLOR-safe
+        human output without altering --json payloads, and minimal runtime
+        dependencies.
+    - path: "packages/**/tests/**"
+      instructions: >-
+        Check that red-team E2E tests execute real CLI subprocesses and assert
+        exit code 10 without mocking core verification logic, skipping tests,
+        or weakening assertions.
+    - path: "packages/**/Tests/**"
+      instructions: >-
+        Check that Swift E2E red-team tests execute the real rigproof binary
+        and assert exit code 10 without skipping tests or weakening assertions.
+    - path: "packages/**/*_test.go"
+      instructions: >-
+        Check that Go E2E red-team tests execute the real go-rigproof binary
+        and assert exit code 10 without skipping tests or weakening assertions.
+    - path: "spec/**"
+      instructions: >-
+        Ensure specification changes stay synchronized with all 6 language
+        packages and skills/rigproof/SKILL.md.
+chat:
+  auto_reply: true

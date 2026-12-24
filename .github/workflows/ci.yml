@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest-rigproof:
+    name: pytest-rigproof (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/pytest-rigproof
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Sync dependencies
+        run: uv sync --python ${{ matrix.python-version }}
+
+      - name: Lint with ruff
+        run: uv run --python ${{ matrix.python-version }} ruff check .
+
+      - name: Type-check with mypy --strict
+        run: uv run --python ${{ matrix.python-version }} mypy --strict src
+
+      - name: Run test suite (including E2E red-team tests)
+        run: uv run --python ${{ matrix.python-version }} pytest -v
+
+      - name: Build sdist and wheel
+        run: uv build
+
+  vitest-rigproof:
+    name: "@rigproof/vitest (Node 22)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/vitest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: packages/vitest/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check with TypeScript
+        run: npm run typecheck
+
+      - name: Build dist/
+        run: npm run build
+
+      - name: Run test suite (including real Vitest E2E red-team tests)
+        run: npm test
+
+  jest-rigproof:
+    name: "@rigproof/jest (Node 22)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/jest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: packages/jest/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check with TypeScript
+        run: npm run typecheck
+
+      - name: Build dist/
+        run: npm run build
+
+      - name: Run test suite (including real Jest E2E red-team tests)
+        run: npm test
+
+  cargo-rigproof:
+    name: cargo-rigproof (Rust stable)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/cargo-rigproof
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Lint with clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run test suite (including real Cargo E2E red-team tests)
+        run: cargo test
+
+  swift-rigproof:
+    name: RigProof (SwiftPM)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: packages/swift-rigproof
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build rigproof executable
+        run: swift build --product rigproof
+
+      - name: Run test suite (including real swift test E2E red-team tests)
+        run: swift test
+
+  go-rigproof:
+    name: go-rigproof (Go 1.22+)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/go-rigproof
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Vet with go vet
+        run: go vet ./...
+
+      - name: Run test suite (including real go test E2E red-team tests)
+        run: go test -v ./...
+
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v4
+
+  verify:
+    name: verify
+    if: always()
+    needs:
+      - pytest-rigproof
+      - vitest-rigproof
+      - jest-rigproof
+      - cargo-rigproof
+      - swift-rigproof
+      - go-rigproof
+      - dependency-review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all required jobs
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Upstream job results: $RESULTS"
+          if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then
+            echo "One or more required jobs failed or were cancelled."
+            exit 1
+          fi
