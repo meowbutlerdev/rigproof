@@ -1,0 +1,62 @@
+{
+  "name": "@rigproof/vitest",
+  "version": "0.1.0",
+  "description": "Tamper-evident sealed Vitest runner to prevent AI coding agent reward hacking",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "rigproof": "./dist/cli/main.js",
+    "rigproof-vitest": "./dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./reporter": {
+      "types": "./dist/reporter.d.ts",
+      "import": "./dist/reporter.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "keywords": [
+    "vitest",
+    "ai-agents",
+    "reward-hacking",
+    "testing",
+    "security",
+    "integrity",
+    "rigproof"
+  ],
+  "peerDependencies": {
+    "vitest": ">=2.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "homepage": "https://github.com/meowbutlerdev/rigproof#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meowbutlerdev/rigproof.git",
+    "directory": "packages/vitest"
+  },
+  "bugs": {
+    "url": "https://github.com/meowbutlerdev/rigproof/issues"
+  }
+}
