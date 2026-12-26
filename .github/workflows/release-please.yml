@@ -4,39 +4,187 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: "Existing release tag to publish manually (e.g. v0.1.0). Leave empty to only run release-please."
+        required: false
+        type: string
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      release_created: ${{ steps.resolve.outputs.release_created }}
+      tag_name: ${{ steps.resolve.outputs.tag_name }}
 
     steps:
       - name: Run release-please
         id: release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_tag == '' }}
         uses: googleapis/release-please-action@v4
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      - name: Checkout released commit
-        if: ${{ steps.release.outputs.release_created == 'true' }}
+      - name: Resolve release outputs
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.publish_tag }}
+          RP_CREATED: ${{ steps.release.outputs.release_created }}
+          RP_TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            echo "release_created=true" >> "$GITHUB_OUTPUT"
+            echo "tag_name=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
+          else
+            echo "release_created=${RP_CREATED}" >> "$GITHUB_OUTPUT"
+            echo "tag_name=${RP_TAG}" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish-pypi:
+    name: Publish pytest-rigproof to PyPI
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout released tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.release.outputs.tag_name }}
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Build sdist and wheel
+        working-directory: packages/pytest-rigproof
+        run: uv build
+
+      - name: Publish to PyPI via OIDC Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/pytest-rigproof/dist/
+          skip-existing: true
+
+  publish-npm:
+    name: Publish @rigproof/${{ matrix.pkg }} to npm
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [vitest, jest]
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.pkg }}
+
+    steps:
+      - name: Checkout released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Set up Node.js 24 (npm >= 11.5.1 for OIDC Trusted Publishing)
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org/"
+          cache: "npm"
+          cache-dependency-path: packages/${{ matrix.pkg }}/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build dist/
+        run: npm run build
+
+      - name: Publish to npm via OIDC Trusted Publishing
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
+            echo "${PKG_NAME}@${PKG_VERSION} is already published on npm. Skipping."
+            exit 0
+          fi
+          npm publish --provenance --access public
+
+  publish-crates:
+    name: Publish cargo-rigproof to crates.io
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: packages/cargo-rigproof
+
+    steps:
+      - name: Checkout released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Publish crate to crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "${CARGO_REGISTRY_TOKEN:-}" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN secret is not configured."
+            exit 1
+          fi
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if cargo search --limit 1 cargo-rigproof | grep -q "^cargo-rigproof = \"${VERSION}\""; then
+            echo "cargo-rigproof@${VERSION} is already published on crates.io. Skipping."
+            exit 0
+          fi
+          cargo publish
+
+  publish-go-tag:
+    name: Push Go submodule tag
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
           fetch-depth: 0
 
-      - name: Post-release summary
-        if: ${{ steps.release.outputs.release_created == 'true' }}
+      - name: Create and push Go submodule tag
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          echo "Released ${{ steps.release.outputs.tag_name }}"
-          # After registering OIDC Trusted Publishing (PyPI / npm) and crates.io token,
-          # add package publish jobs and Go submodule tag push (`packages/go-rigproof/${tag_name}`) here.
+          SUBTAG="packages/go-rigproof/${TAG}"
+          if git rev-parse -q --verify "refs/tags/${SUBTAG}" >/dev/null; then
+            echo "Tag ${SUBTAG} already exists. Skipping."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${SUBTAG}" -m "Release ${SUBTAG}" "${TAG}"
+          git push origin "${SUBTAG}"
