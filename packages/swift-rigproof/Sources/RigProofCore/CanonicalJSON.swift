@@ -172,7 +172,7 @@ public enum JSONValue: Equatable {
         }
         if let num = raw as? NSNumber {
             // Distinguish Bool from numeric NSNumber reliably across macOS and Linux.
-            #if canImport(CoreFoundation)
+            #if canImport(CoreFoundation) && canImport(ObjectiveC)
             if CFGetTypeID(num) == CFBooleanGetTypeID() {
                 return .bool(num.boolValue)
             }
