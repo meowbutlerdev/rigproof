@@ -11,7 +11,7 @@ import (
 	rp "github.com/meowbutlerdev/rigproof/packages/go-rigproof/internal/rigproof"
 )
 
-const cliVersion = "0.1.1" // x-release-please-version
+const cliVersion = "0.1.2" // x-release-please-version
 
 func printHelp() {
 	fmt.Printf(`go-rigproof %s — Tamper-evident test runner for Go (go test)
