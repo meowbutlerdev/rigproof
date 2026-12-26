@@ -1,6 +1,6 @@
 {
   "name": "@rigproof/jest",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Tamper-evident sealed Jest runner to prevent AI coding agent reward hacking",
   "license": "MIT",
   "publishConfig": {
