@@ -1,6 +1,6 @@
 {
   "name": "@rigproof/vitest",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Tamper-evident sealed Vitest runner to prevent AI coding agent reward hacking",
   "license": "MIT",
   "publishConfig": {
