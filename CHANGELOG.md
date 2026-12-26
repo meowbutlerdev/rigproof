@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/meowbutlerdev/rigproof/compare/v0.1.1...v0.1.2) (2026-12-26)
+
+
+### Fixed
+
+* enforce diagnostic max_chars fallback budget and add release publish environments ([#11](https://github.com/meowbutlerdev/rigproof/issues/11)) ([8f0bcc8](https://github.com/meowbutlerdev/rigproof/commit/8f0bcc881b3e00b8f5b1521c675933f6616959b6))
+
 ## [0.1.1](https://github.com/meowbutlerdev/rigproof/compare/v0.1.0...v0.1.1) (2026-12-26)
 
 
