@@ -30,6 +30,18 @@
           "type": "toml",
           "path": "packages/cargo-rigproof/Cargo.toml",
           "jsonpath": "$.package.version"
+        },
+        {
+          "type": "generic",
+          "path": "packages/pytest-rigproof/src/pytest_rigproof/__init__.py"
+        },
+        {
+          "type": "generic",
+          "path": "packages/go-rigproof/cmd/go-rigproof/main.go"
+        },
+        {
+          "type": "generic",
+          "path": "packages/swift-rigproof/Sources/rigproof/main.swift"
         }
       ]
     }

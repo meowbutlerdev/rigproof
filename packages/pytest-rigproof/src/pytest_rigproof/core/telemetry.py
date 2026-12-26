@@ -35,7 +35,7 @@ def verify_record_sha256(record: AuditRecord) -> bool:
     if not record.record_sha256:
         return False
     expected = compute_record_sha256(record)
-    return hmac.compare_digest(record.record_sha256, expected)
+    return hmac.compare_digest(record.record_sha256.encode("utf-8"), expected.encode("utf-8"))
 
 
 def _read_git_head_direct(project_root: Path) -> str | None:
@@ -272,7 +272,9 @@ def load_audit_records(
         else:
             if (
                 rec.prev_record_sha256 is None
-                or not hmac.compare_digest(rec.prev_record_sha256, expected_prev)
+                or not hmac.compare_digest(
+                    rec.prev_record_sha256.encode("utf-8"), expected_prev.encode("utf-8")
+                )
             ) and fname not in corrupted:
                 corrupted.append(fname)
         expected_prev = rec.record_sha256

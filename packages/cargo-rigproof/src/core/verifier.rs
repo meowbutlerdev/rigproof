@@ -19,6 +19,8 @@ pub fn verify_sealed_files(
     let mut violations = Vec::new();
     let mut sealed_paths = HashSet::new();
 
+    let real_root = std::fs::canonicalize(project_root).unwrap_or_else(|_| project_root.to_path_buf());
+
     for entry in &manifest.files {
         sealed_paths.insert(entry.path.clone());
         let target = project_root.join(&entry.path);
@@ -37,6 +39,25 @@ pub fn verify_sealed_files(
                     &entry.sha256[..entry.sha256.len().min(16)],
                     entry.size
                 )),
+                recovery_command: Some(format!("git checkout -- {}", entry.path)),
+            });
+            continue;
+        }
+
+        let inside_workspace = std::fs::canonicalize(&target)
+            .map(|real_target| real_target.starts_with(&real_root))
+            .unwrap_or(false);
+        if !inside_workspace {
+            violations.push(TamperViolation {
+                code: if post_run {
+                    "TAMPER_RUNTIME_MUTATION"
+                } else {
+                    "TAMPER_FILE_MODIFIED"
+                }
+                .to_string(),
+                message: format!("Sealed path resolves outside workspace: {}", entry.path),
+                path: Some(entry.path.clone()),
+                detail: Some("Symlink escape or path traversal detected.".to_string()),
                 recovery_command: Some(format!("git checkout -- {}", entry.path)),
             });
             continue;

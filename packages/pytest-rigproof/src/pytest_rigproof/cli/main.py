@@ -400,8 +400,8 @@ def cmd_run(
         ),
     ] = None,
     max_chars: Annotated[
-        int, typer.Option("--max-chars", help="Character budget for diagnostic output.")
-    ] = 4000,
+        int | None, typer.Option("--max-chars", help="Character budget for diagnostic output.")
+    ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON output.")] = False,
 ) -> None:
     """Verify seal, run pytest in isolation, re-verify post-run, and log telemetry."""
@@ -409,6 +409,7 @@ def cmd_run(
     cfg = load_config(root)
     extra_args = list(ctx.args)
     focus_list = list(focus or [])
+    effective_max_chars = max_chars if max_chars is not None else cfg.max_chars
 
     try:
         report = execute_sealed_run(
@@ -417,7 +418,7 @@ def cmd_run(
             key_file=key_file,
             focus=focus_list,
             extra_args=extra_args,
-            max_chars=max_chars,
+            max_chars=effective_max_chars,
             config=cfg,
         )
     except (ManifestNotFoundError, RigproofError, OSError) as exc:
@@ -495,4 +496,5 @@ def cmd_audit(
     else:
         sys.stdout.write(f"{_format_audit_human(summary)}\n")
 
-    raise typer.Exit(EXIT_OK)
+    exit_code = EXIT_OK if summary["integrity_ok"] else EXIT_TAMPER_DETECTED
+    raise typer.Exit(exit_code)

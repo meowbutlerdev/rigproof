@@ -6,7 +6,7 @@ import Darwin
 #endif
 import RigProofCore
 
-private let cliVersion = "0.1.0"
+private let cliVersion = "0.1.0" // x-release-please-version
 
 private func printHelp() {
     print("""

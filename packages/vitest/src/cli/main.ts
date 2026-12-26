@@ -375,7 +375,7 @@ function main(): void {
     } else {
       process.stdout.write(`${formatAuditHuman(summary)}\n`);
     }
-    process.exit(EXIT_OK);
+    process.exit(summary.integrity_ok ? EXIT_OK : EXIT_TAMPER_DETECTED);
   }
 
   process.stderr.write(`Unknown subcommand: ${cmd}\n`);

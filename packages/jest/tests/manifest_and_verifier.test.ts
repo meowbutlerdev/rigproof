@@ -115,3 +115,25 @@ test("detects untracked jest config/setup/babel hooks and blocks reseal in agent
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("blocks symlink pointing outside workspace even if content matches", () => {
+  const root = makeTempProject();
+  const extDir = fs.mkdtempSync(path.join(os.tmpdir(), "rigproof_jest_sym_"));
+  try {
+    const manifest = buildManifest(root, { expectedNodeids: ["tests/calc.test.js::adds"] });
+    saveManifest(manifest, resolveManifestPath(root));
+
+    const testFile = path.join(root, "tests", "calc.test.js");
+    const outsideFile = path.join(extDir, "calc.test.js");
+    fs.writeFileSync(outsideFile, fs.readFileSync(testFile));
+    fs.unlinkSync(testFile);
+    fs.symlinkSync(outsideFile, testFile);
+
+    const res = verifyWorkspace(root).result;
+    assert.equal(res.ok, false);
+    assert.ok(res.violations.some((v) => v.code === "TAMPER_FILE_MODIFIED"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(extDir, { recursive: true, force: true });
+  }
+});

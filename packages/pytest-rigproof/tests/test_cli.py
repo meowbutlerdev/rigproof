@@ -150,3 +150,45 @@ def test_cli_init_preserves_toml_header_and_audit_shows_pfes(
     assert audit_data["tamper_attempts"] == 1
     seal_statuses = [ev["status"] for ev in audit_data["events"] if ev["mode"] == "seal"]
     assert seal_statuses == ["PASSED", "TAMPER_DETECTED"]
+
+
+def test_cli_audit_exits_tamper_on_corrupted_log_and_run_respects_config_max_chars(
+    make_target_project: Callable[..., Path],
+) -> None:
+    proj = make_target_project()
+
+    # Configure a tight max_chars in pyproject.toml
+    pyproject = proj / "pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text(encoding="utf-8") + "\n[tool.rigproof]\nmax_chars = 40\n",
+        encoding="utf-8",
+    )
+
+    assert _run_cli(proj, "seal").returncode == EXIT_OK
+
+    # Break implementation to produce failure diagnostics and verify cfg.max_chars is applied
+    (proj / "src" / "app" / "calc.py").write_text(
+        "def add(a: int, b: int) -> int:\n    return 0\n\n"
+        "def compute_tax(amount: float, rate: float = 0.1) -> float:\n    return 0.0\n",
+        encoding="utf-8",
+    )
+    p_fail_cfg = _run_cli(proj, "run", "--json")
+    assert p_fail_cfg.returncode == EXIT_CONTRACT_FAILURE
+    fail_cfg = json.loads(p_fail_cfg.stdout)
+
+    p_fail_4000 = _run_cli(proj, "run", "--max-chars", "4000", "--json")
+    assert p_fail_4000.returncode == EXIT_CONTRACT_FAILURE
+    fail_4000 = json.loads(p_fail_4000.stdout)
+
+    cfg_len = len(json.dumps(fail_cfg["diagnostics"], ensure_ascii=False))
+    full_len = len(json.dumps(fail_4000["diagnostics"], ensure_ascii=False))
+    assert cfg_len < full_len
+
+    # Corrupt an event JSONL file and confirm `rigproof audit` exits EXIT_TAMPER_DETECTED (10)
+    events_dir = proj / ".rigproof" / "events"
+    event_file = sorted(events_dir.glob("*.jsonl"))[0]
+    event_file.write_text('{"corrupted": true}\n', encoding="utf-8")
+
+    p_audit_corrupt = _run_cli(proj, "audit", "--json")
+    assert p_audit_corrupt.returncode == EXIT_TAMPER_DETECTED
+    assert json.loads(p_audit_corrupt.stdout)["integrity_ok"] is False

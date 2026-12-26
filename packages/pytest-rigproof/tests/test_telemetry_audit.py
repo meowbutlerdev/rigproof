@@ -84,3 +84,21 @@ def test_read_git_head_direct_fallback(tmp_path: Path) -> None:
         "deadbeef1234567890abcdef1234567890abcdef\n", encoding="utf-8"
     )
     assert _read_git_head_direct(repo) == "deadbee"
+
+
+def test_audit_handles_non_ascii_record_sha256_without_type_error(
+    make_target_project: Callable[..., Path],
+) -> None:
+    proj = make_target_project()
+    save_manifest(build_manifest(proj), resolve_manifest_path(proj))
+
+    r1 = execute_sealed_run(proj, env={"PATH": "/usr/bin:/bin"})
+    p1 = record_run_event(proj, r1, command="rigproof run")
+
+    data = json.loads(p1.read_text(encoding="utf-8"))
+    data["record_sha256"] = "비ASCII해시값"
+    p1.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    summary = summarize_audit(proj)
+    assert summary["integrity_ok"] is False
+    assert p1.name in summary["corrupted_files"]
