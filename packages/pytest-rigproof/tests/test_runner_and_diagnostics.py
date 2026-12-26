@@ -100,3 +100,22 @@ def test_missing_tests_via_k_filter_blocked_in_full_mode(
     assert report.status == "TAMPER_DETECTED"
     assert report.exit_code == EXIT_TAMPER_DETECTED
     assert any(v.code == "TAMPER_MISSING_TESTS" for v in report.tamper_violations)
+
+
+def test_bound_diagnostics_enforces_small_max_chars_budget() -> None:
+    from pytest_rigproof.runner.diagnostics import build_failure_diagnostics
+
+    items, truncated = build_failure_diagnostics(
+        [
+            {
+                "nodeid": "tests/test_calc.py::test_add",
+                "file": "tests/test_calc.py",
+                "line": 10,
+                "summary": "AssertionError: assert 0 == 5",
+                "longrepr": "E   assert 0 == 5",
+            }
+        ],
+        max_chars=40,
+    )
+    assert items == []
+    assert truncated is True

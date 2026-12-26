@@ -56,6 +56,7 @@ jobs:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
+    environment: pypi
     permissions:
       contents: read
       id-token: write
@@ -84,6 +85,7 @@ jobs:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: read
       id-token: write
@@ -130,6 +132,7 @@ jobs:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
+    environment: crates
     permissions:
       contents: read
     defaults:
@@ -158,7 +161,9 @@ jobs:
             echo "cargo-rigproof@${VERSION} is already published on crates.io. Skipping."
             exit 0
           fi
-          cargo publish
+          # release-please bumps Cargo.toml without rewriting Cargo.lock, and Cargo may
+          # normalize Cargo.lock on checkout; safe on a clean immutable release tag.
+          cargo publish --allow-dirty
 
   publish-go-tag:
     name: Push Go submodule tag
