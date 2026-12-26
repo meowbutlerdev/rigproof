@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/meowbutlerdev/rigproof/compare/v0.1.0...v0.1.1) (2026-12-26)
+
+
+### Fixed
+
+* resolve full-repo audit security and cross-language parity issues ([#8](https://github.com/meowbutlerdev/rigproof/issues/8)) ([d9c5811](https://github.com/meowbutlerdev/rigproof/commit/d9c5811ba33d6208436f65e50776fe3ef1188ae4))
+
 ## 0.1.0 (2026-12-26)
 
 
