@@ -186,7 +186,7 @@ def verify_manifest_hmac(manifest: Manifest, secret_key: bytes) -> bool:
     if not manifest.hmac_sha256:
         return False
     expected = compute_manifest_hmac(manifest, secret_key)
-    return hmac.compare_digest(manifest.hmac_sha256, expected)
+    return hmac.compare_digest(manifest.hmac_sha256.encode("utf-8"), expected.encode("utf-8"))
 
 
 def resolve_secret_key(

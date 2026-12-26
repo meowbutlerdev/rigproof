@@ -15,6 +15,8 @@ public enum RigProofVerifier {
     ) -> [TamperViolation] {
         var violations: [TamperViolation] = []
         let sealedPaths = Set(manifest.files.map { $0.path })
+        let realRootPath = URL(fileURLWithPath: projectRoot).standardizedFileURL.resolvingSymlinksInPath().path
+        let rootPrefix = realRootPath.hasSuffix("/") ? realRootPath : realRootPath + "/"
 
         for entry in manifest.files {
             let abs = (projectRoot as NSString).appendingPathComponent(entry.path)
@@ -27,6 +29,19 @@ public enum RigProofVerifier {
                             : "Sealed file is missing: \(entry.path)",
                         path: entry.path,
                         detail: "Expected SHA-256 \(entry.sha256) (\(entry.size) bytes).",
+                        recoveryCommand: "git checkout -- \(entry.path)"
+                    )
+                )
+                continue
+            }
+            let realTargetPath = URL(fileURLWithPath: abs).standardizedFileURL.resolvingSymlinksInPath().path
+            if realTargetPath != realRootPath && !realTargetPath.hasPrefix(rootPrefix) {
+                violations.append(
+                    TamperViolation(
+                        code: isPostRun ? "TAMPER_RUNTIME_MUTATION" : "TAMPER_FILE_MODIFIED",
+                        message: "Sealed path resolves outside workspace: \(entry.path)",
+                        path: entry.path,
+                        detail: "Symlink escape or path traversal detected.",
                         recoveryCommand: "git checkout -- \(entry.path)"
                     )
                 )
@@ -113,6 +128,15 @@ public enum RigProofVerifier {
                 recoveryCommand: "Run `rigproof seal` in a trusted environment."
             )
             return (VerificationResult(ok: false, manifestSha256: nil, violations: [v]), nil)
+        } catch {
+            let v = TamperViolation(
+                code: "TAMPER_MANIFEST_CORRUPT",
+                message: "Manifest file is corrupted or invalid: \(resolvedPath)",
+                path: resolvedPath,
+                detail: error.localizedDescription,
+                recoveryCommand: "git checkout -- \(resolvedPath)"
+            )
+            return (VerificationResult(ok: false, manifestSha256: nil, violations: [v]), nil)
         }
 
         var violations: [TamperViolation] = []
@@ -139,6 +163,16 @@ public enum RigProofVerifier {
                     )
                 )
             }
+        } else if manifest.hmacSha256 != nil {
+            violations.append(
+                TamperViolation(
+                    code: "TAMPER_HMAC_KEY_REQUIRED",
+                    message: "Manifest is HMAC-signed, but no secret key was provided for verification.",
+                    path: resolvedPath,
+                    detail: "Set RIGPROOF_SECRET_KEY or pass --key-file to verify signed manifests.",
+                    recoveryCommand: "Export RIGPROOF_SECRET_KEY and re-run `rigproof verify`."
+                )
+            )
         }
 
         violations.append(contentsOf: verifySealedFiles(projectRoot: projectRoot, manifest: manifest, isPostRun: false))

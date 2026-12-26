@@ -25,6 +25,8 @@ export function verifySealedFiles(
   const violations: TamperViolation[] = [];
   const sealedPaths = new Set<string>();
 
+  const realRoot = fs.realpathSync(root);
+
   for (const entry of manifest.files) {
     sealedPaths.add(entry.path);
     const target = path.join(root, entry.path);
@@ -34,6 +36,24 @@ export function verifySealedFiles(
         message: `Sealed file missing or deleted: ${entry.path}`,
         path: entry.path,
         detail: `Expected SHA-256 ${entry.sha256.slice(0, 16)}... (${entry.size} bytes).`,
+        recovery_command: `git checkout -- ${entry.path}`,
+      });
+      continue;
+    }
+
+    let realTarget: string;
+    try {
+      realTarget = fs.realpathSync(target);
+    } catch {
+      realTarget = "";
+    }
+    const relFromRoot = realTarget ? path.relative(realRoot, realTarget) : "..";
+    if (!realTarget || relFromRoot === ".." || relFromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(relFromRoot)) {
+      violations.push({
+        code: postRun ? "TAMPER_RUNTIME_MUTATION" : "TAMPER_FILE_MODIFIED",
+        message: `Sealed path resolves outside workspace: ${entry.path}`,
+        path: entry.path,
+        detail: "Symlink escape or path traversal detected.",
         recovery_command: `git checkout -- ${entry.path}`,
       });
       continue;

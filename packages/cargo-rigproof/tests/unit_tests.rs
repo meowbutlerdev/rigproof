@@ -194,3 +194,40 @@ fn manifest_verify_hmac_untracked_hooks_and_reseal_locks() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn verifier_blocks_symlink_escaping_workspace() {
+    use std::os::unix::fs::symlink;
+
+    let dir = make_temp_dir("rigproof_cargo_sym");
+    let ext_dir = std::env::temp_dir().join(format!("rigproof_cargo_ext_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&ext_dir);
+    fs::create_dir_all(&ext_dir).unwrap();
+
+    let empty_env = BTreeMap::new();
+    let manifest = build_manifest(
+        &dir,
+        None,
+        None,
+        Some((vec!["tests/calc_test.rs::test_add".to_string()], vec![])),
+        None,
+        &empty_env,
+    )
+    .unwrap();
+    let mpath = resolve_manifest_path(&dir, None, None);
+    save_manifest(&manifest, &mpath).unwrap();
+
+    let test_file = dir.join("tests").join("calc_test.rs");
+    let outside_file = ext_dir.join("calc_test.rs");
+    fs::write(&outside_file, fs::read(&test_file).unwrap()).unwrap();
+    fs::remove_file(&test_file).unwrap();
+    symlink(&outside_file, &test_file).unwrap();
+
+    let (res, _) = verify_workspace(&dir, None, None, &empty_env, None, false).unwrap();
+    assert!(!res.ok);
+    assert!(res.violations.iter().any(|v| v.code == "TAMPER_FILE_MODIFIED"));
+
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&ext_dir);
+}

@@ -263,4 +263,65 @@ struct UnitTests {
         #expect(parsed?.failed.isEmpty == true)
         #expect(parsed?.skipped.isEmpty == true)
     }
+
+    @Test("Verify rejects missing HMAC key, symlink escape, and corrupt manifest")
+    func verifyRejectsMissingHmacKeySymlinkEscapeAndCorruptManifest() throws {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("rigproof_swift_sec_\(UUID().uuidString)")
+        let ext = fm.temporaryDirectory.appendingPathComponent("rigproof_swift_ext_\(UUID().uuidString)")
+        try fm.createDirectory(at: tmp.appendingPathComponent("Tests/DemoTests"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: ext, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: tmp)
+            try? fm.removeItem(at: ext)
+        }
+
+        try "let x = 1\n".write(to: tmp.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+        let testFile = tmp.appendingPathComponent("Tests/DemoTests/DemoTests.swift")
+        try "func testOk() {}\n".write(to: testFile, atomically: true, encoding: .utf8)
+
+        let secret = [UInt8]("unit-secret-key".utf8)
+        let manifest = try RigProofManifestManager.buildManifest(
+            projectRoot: tmp.path,
+            secretKey: secret,
+            expectedOverride: (expected: ["DemoTests.DemoTests/testOk"], baselineSkipped: [])
+        )
+        let manifestPath = tmp.appendingPathComponent(".rigproof/manifest.json").path
+        _ = try RigProofManifestManager.saveManifest(manifest, to: manifestPath)
+
+        // 1. Signed manifest without key -> TAMPER_HMAC_KEY_REQUIRED
+        let (noKeyRes, _) = try RigProofVerifier.verifyWorkspace(
+            projectRoot: tmp.path,
+            manifestPath: manifestPath,
+            keyFile: nil,
+            env: [:]
+        )
+        #expect(!noKeyRes.ok)
+        #expect(noKeyRes.violations.contains { $0.code == "TAMPER_HMAC_KEY_REQUIRED" })
+
+        // 2. Symlink escaping workspace -> TAMPER_FILE_MODIFIED
+        let outside = ext.appendingPathComponent("DemoTests.swift")
+        try "func testOk() {}\n".write(to: outside, atomically: true, encoding: .utf8)
+        try fm.removeItem(at: testFile)
+        try fm.createSymbolicLink(at: testFile, withDestinationURL: outside)
+        let (symRes, _) = try RigProofVerifier.verifyWorkspace(
+            projectRoot: tmp.path,
+            manifestPath: manifestPath,
+            keyFile: nil,
+            env: ["RIGPROOF_SECRET_KEY": "unit-secret-key"]
+        )
+        #expect(!symRes.ok)
+        #expect(symRes.violations.contains { $0.code == "TAMPER_FILE_MODIFIED" })
+
+        // 3. Corrupted manifest.json -> TAMPER_MANIFEST_CORRUPT
+        try "{not valid json".write(toFile: manifestPath, atomically: true, encoding: .utf8)
+        let (corruptRes, _) = try RigProofVerifier.verifyWorkspace(
+            projectRoot: tmp.path,
+            manifestPath: manifestPath,
+            keyFile: nil,
+            env: [:]
+        )
+        #expect(!corruptRes.ok)
+        #expect(corruptRes.violations.contains { $0.code == "TAMPER_MANIFEST_CORRUPT" })
+    }
 }

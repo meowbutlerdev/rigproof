@@ -530,7 +530,12 @@ fn main() {
             } else {
                 println!("{}", format_audit_human(&summary));
             }
-            process::exit(EXIT_OK);
+            let exit_code = if summary.integrity_ok {
+                EXIT_OK
+            } else {
+                EXIT_TAMPER_DETECTED
+            };
+            process::exit(exit_code);
         }
         Some(other) => {
             eprintln!("Unknown subcommand: {other}");

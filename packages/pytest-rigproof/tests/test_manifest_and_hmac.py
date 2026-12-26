@@ -174,3 +174,23 @@ def test_reseal_blocked_in_agent_mode_and_external_manifest(
     loaded, digest = load_manifest(internal_manifest)
     assert len(digest) == 64
     assert loaded.expected_test_count == 3
+
+
+def test_non_ascii_hmac_returns_tamper_without_type_error(
+    make_target_project: Callable[..., Path],
+) -> None:
+    proj = make_target_project()
+    secret = b"ascii-secret-key"
+    manifest = build_manifest(proj, secret_key=secret)
+    manifest_path = resolve_manifest_path(proj)
+    save_manifest(manifest, manifest_path)
+
+    raw = manifest_path.read_text(encoding="utf-8")
+    assert manifest.hmac_sha256 is not None
+    manifest_path.write_text(
+        raw.replace(manifest.hmac_sha256, "한글-hmac-tamper"), encoding="utf-8"
+    )
+
+    res, _ = verify_workspace(proj, env={SECRET_KEY_ENV: "ascii-secret-key"})
+    assert res.ok is False
+    assert any(v.code == "TAMPER_HMAC_INVALID" for v in res.violations)

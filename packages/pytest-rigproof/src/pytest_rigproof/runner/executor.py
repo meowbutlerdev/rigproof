@@ -58,7 +58,9 @@ def _verify_receipt(receipt_path: Path, run_nonce: str) -> tuple[dict[str, Any] 
         error_nodeids=list(data.get("error_nodeids", [])),
         exitstatus=int(data.get("exitstatus", -1)),
     )
-    if not provided_sig or not hmac.compare_digest(provided_sig, expected_sig):
+    if not provided_sig or not hmac.compare_digest(
+        provided_sig.encode("utf-8"), expected_sig.encode("utf-8")
+    ):
         return None, "Completion receipt HMAC verification failed (possible forged receipt)."
 
     return data, None
