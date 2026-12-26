@@ -169,7 +169,8 @@ def bound_diagnostics(
                 ),
                 recovery_action=item.recovery_action[:200],
             )
-            kept.append(trimmed)
+            if len(trimmed.model_dump_json()) <= max_chars:
+                kept.append(trimmed)
         truncated_any = True
         break
 
