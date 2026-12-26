@@ -256,3 +256,50 @@ func TestVerifyRejectsMissingHmacKeyCorruptManifestAndSymlinkEscape(t *testing.T
 		t.Fatalf("expected TAMPER_MANIFEST_CORRUPT, got %+v", corruptRes.Violations)
 	}
 }
+
+func TestVerifyAllowsInternalAbsoluteSymlinkWithRelativeProjectRoot(t *testing.T) {
+	parent := t.TempDir()
+	ws := filepath.Join(parent, "workspace")
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "go.mod"), []byte("module demo\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	realTarget := filepath.Join(ws, "real_test.go")
+	if err := os.WriteFile(realTarget, []byte("package demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	absRealTarget, err := filepath.Abs(realTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkPath := filepath.Join(ws, "link_test.go")
+	if err := os.Symlink(absRealTarget, linkPath); err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := rp.BuildManifest(ws, nil, nil, []string{"demo::TestAdd"}, []string{}, "", nil)
+	if err != nil {
+		t.Fatalf("BuildManifest: %v", err)
+	}
+	manifestPath := filepath.Join(ws, ".rigproof", "manifest.json")
+	if _, err := rp.SaveManifest(m, manifestPath); err != nil {
+		t.Fatalf("SaveManifest: %v", err)
+	}
+
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(parent); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWD) }()
+
+	// Verify using a relative projectRoot ("workspace")
+	res, _, err := rp.VerifyWorkspace("workspace", "", "", map[string]string{}, nil, false)
+	if err != nil || !res.OK {
+		t.Fatalf("expected relative projectRoot with internal absolute symlink to pass, got ok=%v err=%v violations=%+v", res.OK, err, res.Violations)
+	}
+}

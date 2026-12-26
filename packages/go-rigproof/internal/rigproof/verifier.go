@@ -18,14 +18,18 @@ var goHookPatterns = []string{
 func VerifySealedFiles(projectRoot string, m Manifest, isPostRun bool) []TamperViolation {
 	var violations []TamperViolation
 	sealedPaths := make(map[string]struct{}, len(m.Files))
-	realRoot, rootErr := filepath.EvalSymlinks(projectRoot)
+	absRoot, absErr := filepath.Abs(projectRoot)
+	if absErr != nil {
+		absRoot = projectRoot
+	}
+	realRoot, rootErr := filepath.EvalSymlinks(absRoot)
 	if rootErr != nil {
-		realRoot, _ = filepath.Abs(projectRoot)
+		realRoot = absRoot
 	}
 
 	for _, entry := range m.Files {
 		sealedPaths[entry.Path] = struct{}{}
-		abs := filepath.Join(projectRoot, filepath.FromSlash(entry.Path))
+		abs := filepath.Join(absRoot, filepath.FromSlash(entry.Path))
 		if _, err := os.Stat(abs); err != nil {
 			code := "TAMPER_FILE_DELETED"
 			msg := fmt.Sprintf("Sealed file is missing: %s", entry.Path)
