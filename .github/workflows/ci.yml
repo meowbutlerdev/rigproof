@@ -182,7 +182,7 @@ jobs:
       - name: Build rigproof executable and tests
         run: |
           swift build --disable-index-store --product rigproof
-          swift build --disable-index-store --build-tests
+          swift build --build-tests
 
       - name: Save SwiftPM cache
         if: steps.swiftpm-cache.outputs.cache-hit != 'true'
