@@ -2,16 +2,8 @@ name: Swift macOS Matrix
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
-    paths-ignore:
-      - "**.md"
-      - "LICENSE"
-      - ".gitignore"
-  schedule:
-    - cron: "0 7 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -28,6 +20,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - runner: macos-15
