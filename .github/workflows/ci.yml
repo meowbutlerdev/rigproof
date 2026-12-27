@@ -4,13 +4,21 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".gitignore"
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".gitignore"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -18,7 +26,8 @@ permissions:
 jobs:
   pytest-rigproof:
     name: pytest-rigproof (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/pytest-rigproof
@@ -56,7 +65,8 @@ jobs:
 
   vitest-rigproof:
     name: "@rigproof/vitest (Node 22)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/vitest
@@ -86,7 +96,8 @@ jobs:
 
   jest-rigproof:
     name: "@rigproof/jest (Node 22)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/jest
@@ -116,7 +127,8 @@ jobs:
 
   cargo-rigproof:
     name: cargo-rigproof (Rust stable)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/cargo-rigproof
@@ -138,7 +150,7 @@ jobs:
 
   swift-rigproof:
     name: RigProof (SwiftPM on Linux)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container: swift:6.0-noble
     timeout-minutes: 15
     defaults:
@@ -149,15 +161,45 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build rigproof executable
-        run: swift build --product rigproof
+      - name: Inspect Swift toolchain version
+        id: toolchain
+        run: |
+          swift --version
+          SWIFT_HASH=$(swift --version | sha256sum | awk '{print $1}' | cut -c1-12)
+          echo "swift_hash=${SWIFT_HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore SwiftPM cache
+        id: swiftpm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            packages/swift-rigproof/.build
+            ~/.cache/org.swift.swiftpm
+          key: ubuntu-24.04-swift-${{ steps.toolchain.outputs.swift_hash }}-${{ hashFiles('packages/swift-rigproof/Package.resolved', 'packages/swift-rigproof/Package.swift') }}
+          restore-keys: |
+            ubuntu-24.04-swift-${{ steps.toolchain.outputs.swift_hash }}-
+
+      - name: Build rigproof executable and tests
+        run: |
+          swift build --disable-index-store --product rigproof
+          swift build --disable-index-store --build-tests
+
+      - name: Save SwiftPM cache
+        if: steps.swiftpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            packages/swift-rigproof/.build
+            ~/.cache/org.swift.swiftpm
+          key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
 
       - name: Run test suite (including real swift test E2E red-team tests)
-        run: swift test
+        run: swift test --skip-build --parallel
 
   go-rigproof:
     name: go-rigproof (Go 1.22+)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/go-rigproof
@@ -180,7 +222,8 @@ jobs:
   dependency-review:
     name: Dependency Review
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -199,7 +242,8 @@ jobs:
       - swift-rigproof
       - go-rigproof
       - dependency-review
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Check all required jobs
         env:

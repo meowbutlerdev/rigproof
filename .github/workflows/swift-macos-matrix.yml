@@ -1,0 +1,89 @@
+name: Swift macOS Matrix
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".gitignore"
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  swift-macos:
+    name: RigProof (${{ matrix.runner }}, Xcode ${{ matrix.xcode }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            xcode: "16.4"
+            developer_dir: /Applications/Xcode_16.4.app/Contents/Developer
+          - runner: macos-26
+            xcode: "26.3"
+            developer_dir: /Applications/Xcode_26.3.app/Contents/Developer
+    env:
+      DEVELOPER_DIR: ${{ matrix.developer_dir }}
+    defaults:
+      run:
+        working-directory: packages/swift-rigproof
+
+    steps:
+      - name: Verify Xcode toolchain
+        id: toolchain
+        working-directory: ${{ github.workspace }}
+        run: |
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            echo "::error::DEVELOPER_DIR does not exist: $DEVELOPER_DIR"
+            ls -la /Applications | grep -i xcode || true
+            exit 1
+          fi
+          xcodebuild -version
+          swift --version
+          SWIFT_HASH=$(swift --version | shasum -a 256 | awk '{print $1}' | cut -c1-12)
+          echo "swift_hash=${SWIFT_HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Restore SwiftPM cache
+        id: swiftpm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            packages/swift-rigproof/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ matrix.runner }}-xcode-${{ matrix.xcode }}-swift-${{ steps.toolchain.outputs.swift_hash }}-${{ hashFiles('packages/swift-rigproof/Package.resolved', 'packages/swift-rigproof/Package.swift') }}
+          restore-keys: |
+            ${{ matrix.runner }}-xcode-${{ matrix.xcode }}-swift-${{ steps.toolchain.outputs.swift_hash }}-
+
+      - name: Build rigproof executable and tests
+        run: |
+          swift build --disable-index-store --product rigproof
+          swift build --disable-index-store --build-tests
+
+      - name: Save SwiftPM cache
+        if: steps.swiftpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            packages/swift-rigproof/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
+
+      - name: Run test suite (including real swift test E2E red-team tests)
+        run: swift test --skip-build --parallel
