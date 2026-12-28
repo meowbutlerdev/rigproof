@@ -51,11 +51,11 @@ jobs:
           echo "swift_hash=${SWIFT_HASH}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Restore SwiftPM cache
         id: swiftpm-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             packages/swift-rigproof/.build
@@ -71,7 +71,7 @@ jobs:
 
       - name: Save SwiftPM cache
         if: steps.swiftpm-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             packages/swift-rigproof/.build
