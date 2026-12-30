@@ -20,14 +20,14 @@ Run verification commands inside each modified package before concluding:
 - **Human vs. JSON Output:** Human-readable `run`/`audit` output uses identical restrained ANSI point-accents (`1;32`, `1;33`, `1;31`, `36`, `2`) gated by TTY and `NO_COLOR`; `--json` payloads must remain clean, machine-parseable JSON.
 - **Branching & Releases:** `main` is the single long-lived branch (both latest development and release branch) and is protected. Always cut a short-lived branch from `main` (e.g., `feat/...`, `fix/...`) and merge via Pull Request after all required CI checks (`verify`) pass.
 - **Commits & Versioning:** Follow Conventional Commits. Versions across all packages and root `CHANGELOG.md` are automated by Release Please (`.github/workflows/release-please.yml`) on `main`.
-- **Docs Links:** Always use absolute GitHub URLs (`https://github.com/meowbutlerdev/rigproof/...`) in public markdown docs so links do not break on PyPI, npm, or crates.io.
+- **Docs Links:** For links to files, sections, or images within this repository in public markdown docs, use absolute GitHub URLs (`https://github.com/meowbutlerdev/rigproof/...`) instead of relative paths so they do not break on PyPI, npm, or crates.io. External third-party URLs (e.g., PyPI, npm, crates.io, Swift Package Index, official docs) should keep their own direct URLs.
 
 ## Boundaries
 - **Always:**
   - Create a dedicated branch from up-to-date `main` before making edits; keep `main` always releasable.
   - Run tests, linters, and typechecks for every modified package before concluding.
   - Keep changes scoped to the requested task and preserve cross-language parity with `spec/v1.md`.
-  - Keep `skills/rigproof/SKILL.md` in sync whenever public CLI flags, exit codes, violation codes, or manifest/telemetry schemas change.
+  - Keep `README.md`, all localized README variants (`README.*.md`, if present), and `skills/rigproof/SKILL.md` in sync whenever public CLI flags, exit codes, violation codes, or manifest/telemetry schemas change.
 - **Ask First:**
   - Adding new runtime dependencies or changing package managers.
   - Modifying `spec/v1.md`, public CLI/JSON schemas, exit codes, or CI/CD workflows.
