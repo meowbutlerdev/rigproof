@@ -39,5 +39,5 @@
 - [ ] Branch is cut from up-to-date `main` and targets `main`.
 - [ ] PR is focused on a single, well-scoped change.
 - [ ] All tests, linters, and build checks pass locally.
-- [ ] Public docs ([README.md](https://github.com/meowbutlerdev/rigproof/blob/main/README.md), localized `README.*.md` if present, `spec/v1.md`, or `skills/rigproof/SKILL.md`) are updated if public behavior changed.
+- [ ] Public docs ([README.md](https://github.com/meowbutlerdev/rigproof/blob/main/README.md), all localized `README.*.md` if present, `spec/v1.md`, and `skills/rigproof/SKILL.md` as applicable) are kept in sync if public behavior changed.
 - [ ] I did **not** manually edit version numbers or `CHANGELOG.md` (handled by Release Please).
